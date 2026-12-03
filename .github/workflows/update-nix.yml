@@ -32,7 +32,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - uses: cachix/install-nix-action@v31.11.5
+      - uses: cachix/install-nix-action@v32.1.0
       - name: Update flake inputs
         if: github.event_name != 'push'
         run: nix flake update
