@@ -63,18 +63,20 @@ jobs:
             Before creating this PR, the update workflow evaluated all supported
             systems and built and tested the package on x86_64 Linux.
 
-            The workflow requests automatic squash merge for this exact PR head.
-            Without branch protection, it merges immediately after validation.
-            With branch protection, GitHub waits for the required checks and reviews.
-
-            This PR uses GITHUB_TOKEN, so pull_request workflows do not run
-            automatically. If branch protection requires them, close and reopen
-            the PR to trigger those checks.
-      - name: Enable automatic merge
+            After validation, the workflow attempts an immediate squash merge for
+            this exact PR head. It does not bypass branch rules or queue an automatic
+            merge. If GitHub rejects the merge, the PR stays open for review.
+      - name: Squash merge validated PR
         if: steps.update-pr.outputs.pull-request-number && steps.update-pr.outputs.pull-request-head-sha
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.update-pr.outputs.pull-request-number }}
           PR_HEAD_SHA: ${{ steps.update-pr.outputs.pull-request-head-sha }}
-        run: gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$PR_HEAD_SHA"
+        run: |
+          merged="$(gh api --method PUT "repos/$GH_REPO/pulls/$PR_NUMBER/merge" \
+            -f merge_method=squash -f "sha=$PR_HEAD_SHA" --jq '.merged')"
+          if [ "$merged" != true ]; then
+            echo "::error::GitHub did not merge PR #$PR_NUMBER."
+            exit 1
+          fi
